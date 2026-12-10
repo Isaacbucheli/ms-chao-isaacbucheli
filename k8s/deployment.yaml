@@ -29,6 +29,9 @@ spec:
         - name: ms-chao
           # El pipeline cambia este tag por el SHA del commit con "oc set image"
           image: docker.io/isaax33/ms-chao:latest
+          # Cada tag es un commit distinto: si el nodo ya tiene la imagen, no la vuelve a bajar.
+          # Sin esto, crear el Deployment con :latest deja la politica en Always para siempre.
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8000
