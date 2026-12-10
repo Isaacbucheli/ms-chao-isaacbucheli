@@ -62,10 +62,16 @@ jobs:
           oc login --token="$OPENSHIFT_TOKEN" --server="$OPENSHIFT_SERVER"
           oc project "$OPENSHIFT_NAMESPACE"
 
-      - name: Aplicar manifiestos
-        run: oc apply -f k8s/
+      # oc apply deja los campos con el valor del YAML: si el manifiesto dijera :latest,
+      # cada despliegue haria un rollout a :latest y otro al SHA. Por eso ponemos el SHA antes.
+      - name: Aplicar manifiestos con la imagen del commit
+        run: |
+          sed -i "s|image: $IMAGE:.*|image: $IMAGE:${{ github.sha }}|" k8s/deployment.yaml
+          grep -n "image: $IMAGE:${{ github.sha }}" k8s/deployment.yaml
+          oc apply -f k8s/
 
-      - name: Desplegar la imagen del commit
+      # Ya queda con el SHA por el apply; esto lo confirma (no hace nada si ya coincide)
+      - name: Fijar la imagen del commit
         run: oc set image "deployment/$APP" "$APP=$IMAGE:${{ github.sha }}"
 
       - name: Esperar a que el rollout termine

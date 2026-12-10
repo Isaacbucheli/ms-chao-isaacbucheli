@@ -35,7 +35,7 @@ docker run --rm -p 8001:8000 ms-chao
 Cada push a `main` corre [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml):
 
 1. **build**: corre las pruebas, construye la imagen y la sube a Docker Hub como `isaax33/ms-chao:<sha-del-commit>` (y `latest`).
-2. **deploy**: instala `oc`, entra a OpenShift con la ServiceAccount `github-deployer`, aplica `k8s/` y cambia la imagen del Deployment al tag del commit con `oc set image`.
+2. **deploy**: instala `oc`, entra a OpenShift con la ServiceAccount `github-deployer`, escribe el SHA del commit en `k8s/deployment.yaml`, aplica `k8s/` y confirma la imagen con `oc set image`.
 
 Secrets del repo (Settings → Secrets and variables → Actions):
 
