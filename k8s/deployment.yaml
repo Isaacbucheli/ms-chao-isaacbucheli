@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-chao
+  labels:
+    app: ms-chao
+    app.kubernetes.io/name: ms-chao
+    app.kubernetes.io/part-of: proyecto-final
+    app.openshift.io/runtime: python
+spec:
+  # Sin "replicas": las maneja el HPA (hpa.yaml, de 1 a 3)
+  selector:
+    matchLabels:
+      app: ms-chao
+  template:
+    metadata:
+      labels:
+        app: ms-chao
+        app.kubernetes.io/name: ms-chao
+        app.kubernetes.io/part-of: proyecto-final
+    spec:
+      # La app no habla con la API de Kubernetes: no montamos el token del pod
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ms-chao
+          # El pipeline cambia este tag por el SHA del commit con "oc set image"
+          image: docker.io/isaax33/ms-chao:latest
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: ms-chao-config
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /live
+              port: 8000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

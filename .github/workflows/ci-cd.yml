@@ -1,0 +1,72 @@
+name: CI/CD ms-chao
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un despliegue a la vez; si llegan dos push seguidos, el segundo espera.
+concurrency:
+  group: ci-cd-main
+  cancel-in-progress: false
+
+env:
+  APP: ms-chao
+  IMAGE: docker.io/isaax33/ms-chao
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del codigo
+        uses: actions/checkout@v7
+
+      - name: Pruebas unitarias
+        run: python3 -m unittest -v
+
+      - name: Login a Docker Hub
+        env:
+          DOCKERHUB_PAT: ${{ secrets.DOCKERHUB_PAT }}
+        run: echo "$DOCKERHUB_PAT" | docker login -u isaax33 --password-stdin
+
+      - name: Build de la imagen
+        run: docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" .
+
+      - name: Push a Docker Hub
+        run: |
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del codigo
+        uses: actions/checkout@v7
+
+      - name: Instalar oc
+        uses: redhat-actions/openshift-tools-installer@bf1d8fd8fa963cff1d33688473e51f948748991e # v3.3
+        with:
+          oc: "4"
+
+      - name: Login a OpenShift
+        env:
+          OPENSHIFT_SERVER: ${{ secrets.OPENSHIFT_SERVER }}
+          OPENSHIFT_TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
+          OPENSHIFT_NAMESPACE: ${{ secrets.OPENSHIFT_NAMESPACE }}
+        run: |
+          oc login --token="$OPENSHIFT_TOKEN" --server="$OPENSHIFT_SERVER"
+          oc project "$OPENSHIFT_NAMESPACE"
+
+      - name: Aplicar manifiestos
+        run: oc apply -f k8s/
+
+      - name: Desplegar la imagen del commit
+        run: oc set image "deployment/$APP" "$APP=$IMAGE:${{ github.sha }}"
+
+      - name: Esperar a que el rollout termine
+        run: oc rollout status "deployment/$APP" --timeout=180s
